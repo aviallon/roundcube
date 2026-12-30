@@ -5184,6 +5184,10 @@ function rcube_webmail() {
                 save_func = function () {
                     input_subject.val(prompt_value.val());
                     dialog.dialog('close');
+                    // Mark the warning as acknowledged only when the user actually confirmed
+                    // sending; when the dialog is cancelled, the warning is shown again on
+                    // the next send attempt (roundcube/roundcubemail#10403).
+                    ref.env.nosubject_warned = true;
                     if (ref.check_compose_input(cmd)) {
                         ref.command(cmd, { nocheck: true });
                     } // repeat command which triggered this
@@ -5209,7 +5213,6 @@ function rcube_webmail() {
                 { dialogClass: 'warning' }
             );
 
-            this.env.nosubject_warned = true;
             return false;
         }
 
