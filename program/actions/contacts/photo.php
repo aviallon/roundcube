@@ -95,7 +95,16 @@ class rcmail_action_contacts_photo extends rcmail_action_contacts_index
 
         // detect if photo data is a URL
         if ($data && strlen($data) < 1024 && filter_var($data, \FILTER_VALIDATE_URL)) {
-            $rcmail->output->redirect($data);
+            // Do not follow remote photo URLs when the user has remote content blocked:
+            // the redirect would leak the user's IP address, browser and the time of the
+            // message view to the remote server, and on slow DAV servers it would delay
+            // the message view. Serve the blank-image fallback instead.
+            // See roundcube/roundcubemail#10424.
+            if ((int) $rcmail->config->get('show_images', 0) === 0) {
+                $data = false;
+            } else {
+                $rcmail->output->redirect($data);
+            }
         }
 
         // cache for one day if requested by email
