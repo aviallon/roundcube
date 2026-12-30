@@ -1,0 +1,40 @@
+<?xml version="1.0"?>
+<psalm
+    errorLevel="1"
+    resolveFromConfigFile="true"
+    findUnusedVariablesAndParams="true"
+    findUnusedPsalmSuppress="true"
+    findUnusedCode="false"
+    findUnusedBaselineEntry="true"
+    sealAllProperties="false"
+    docblockPropertyTypesSealProperties="false"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xmlns="https://getpsalm.org/schema/config"
+    xsi:schemaLocation="https://getpsalm.org/schema/config vendor/vimeo/psalm/config.xsd"
+    >
+<!--
+    checkForThrowsInGlobalScope="true"
+
+    sealAllProperties / docblockPropertyTypesSealProperties: sabre/vobject provides access to the properties of a
+    component via magic properties (e.g. $vcard->UID), which psalm 6 would otherwise report as undefined. The
+    codebase itself does not use magic properties.
+-->
+    <projectFiles>
+        <directory name="src/"/>
+        <directory name="dbmigrations/"/>
+        <directory name="scripts/"/>
+        <file name="carddav.php"/>
+
+        <directory name="tests/"/>
+
+        <ignoreFiles>
+            <directory name="tests/DBInteroperability/data" />
+            <directory name="tests/Unit/data" />
+        </ignoreFiles>
+    </projectFiles>
+
+    <plugins>
+        <pluginClass class="Psalm\PhpUnitPlugin\Plugin"/>
+    </plugins>
+</psalm>
+<!-- vim: set ts=4 sw=4 expandtab fenc=utf8 ff=unix tw=120: -->

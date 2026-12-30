@@ -1,0 +1,313 @@
+diff --git a/carddav.php b/carddav.php
+index fe67a89..faf1aac 100644
+--- a/carddav.php
++++ b/carddav.php
+@@ -72,6 +72,9 @@ final class carddav extends rcube_plugin implements RcmInterface
+      */
+     private $abMgr;
+ 
++    /** @var bool Whether a deferred sync has already been scheduled for this request */
++    private $deferredSyncScheduled = false;
++
+     /**
+      * Provide information about this plugin.
+      *
+@@ -143,7 +146,11 @@ final class carddav extends rcube_plugin implements RcmInterface
+         $infra->rc($this);
+ 
+         // initialize carddavclient library
+-        MStilkerich\CardDavClient\Config::init($infra->logger(), $infra->httpLogger());
++        $admPrefs = $infra->admPrefs();
++        MStilkerich\CardDavClient\Config::init($infra->logger(), $infra->httpLogger(), [
++            'timeout' => $admPrefs->davTimeout,
++            'connect_timeout' => min(15, $admPrefs->davTimeout),
++        ]);
+     }
+ 
+     /**
+@@ -161,6 +168,8 @@ final class carddav extends rcube_plugin implements RcmInterface
+ 
+         $rc->addHook('addressbooks_list', [$this, 'listAddressbooks']);
+         $rc->addHook('addressbook_get', [$this, 'getAddressbook']);
++        // Background sync action for deferred sync mode (works on any task, incl. contacts)
++        $rc->registerAction('plugin.carddav.DeferredSync', [$this, 'actionDeferredSync']);
+         $rc->addHook('addressbook_export', [$this, 'exportVCards']);
+         $rc->addHook('contact_photo', [$this, 'contactPhoto']);
+         // if preferences are configured as hidden by the admin, don't register the hooks handling preferences
+@@ -469,14 +478,26 @@ final class carddav extends rcube_plugin implements RcmInterface
+                 // Addressbook object, so it needs to be at the end of this constructor
+                 $ts_syncdue = $abook->checkResyncDue();
+                 if ($ts_syncdue <= 0) {
+-                    $msgParam = [ 'name' => $abook->get_name() ];
+-                    try {
+-                        $msgParam['duration'] = (string) $abMgr->resyncAddressbook($abook);
+-                        $rc->showMessage($rc->locText('AbSync_msg_ok', $msgParam), 'notice', false);
+-                    } catch (Exception $e) {
+-                        $msgParam['errormsg'] = $e->getMessage();
+-                        $logger->error("Failed to sync addressbook: " . $msgParam['errormsg']);
+-                        $rc->showMessage($rc->locText('AbSync_msg_fail', $msgParam), 'warning', false);
++                    $admPrefs = $infra->admPrefs();
++                    if ($admPrefs->syncMode === 'deferred'
++                        && $this->addressbookHasCachedContacts($abookId)
++                        && !$this->deferredSyncScheduled) {
++                        // Deferred sync mode: render the cached contacts immediately and trigger
++                        // the sync in the background from the page's JS (non-blocking).
++                        $this->deferredSyncScheduled = true;
++                        $rc->setEnv('carddavDeferredSync', $abookId);
++                        $rc->includeJS('carddav_deferred_sync.js');
++                        $logger->debug("Deferring sync of addressbook $abookId (sync_mode=deferred)");
++                    } else {
++                        $msgParam = [ 'name' => $abook->get_name() ];
++                        try {
++                            $msgParam['duration'] = (string) $abMgr->resyncAddressbook($abook);
++                            $rc->showMessage($rc->locText('AbSync_msg_ok', $msgParam), 'notice', false);
++                        } catch (Exception $e) {
++                            $msgParam['errormsg'] = $e->getMessage();
++                            $logger->error("Failed to sync addressbook: " . $msgParam['errormsg']);
++                            $rc->showMessage($rc->locText('AbSync_msg_fail', $msgParam), 'warning', false);
++                        }
+                     }
+                 }
+             }
+@@ -487,6 +508,57 @@ final class carddav extends rcube_plugin implements RcmInterface
+         return $p;
+     }
+ 
++    /**
++     * AJAX action: synchronize the given addressbook in the background (deferred sync mode).
++     *
++     * Invoked by carddav_deferred_sync.js on the contacts page when the plugin is configured
++     * with sync_mode=deferred. The result is reported via Roundcube's standard message pipeline
++     * (shown as a toast by the webmail client).
++     */
++    public function actionDeferredSync(): void
++    {
++        $infra = Config::inst();
++        $rc = $infra->rc();
++        $logger = $infra->logger();
++
++        $abookId = (string) $rc->inputValue('abookid', false);
++        try {
++            $abMgr = $this->abMgr;
++            // Throws if the addressbook does not belong to the current user
++            $abMgr->getAddressbookConfig($abookId);
++            $abook = $abMgr->getAddressbook($abookId);
++
++            $duration = $abMgr->resyncAddressbook($abook);
++            $rc->showMessage(
++                $rc->locText('DeferredSync_msg_ok', [ 'name' => $abook->get_name(), 'duration' => (string) $duration ]),
++                'notice',
++                false
++            );
++        } catch (Throwable $e) {
++            $logger->error("Deferred sync failed: " . $e->getMessage());
++            $rc->showMessage(
++                $rc->locText('DeferredSync_msg_fail', [ 'errormsg' => $e->getMessage() ]),
++                'warning',
++                false
++            );
++        }
++    }
++
++    /**
++     * Tells whether the local cache contains at least one contact of the given addressbook.
++     * Used to decide whether a deferred sync would leave the user staring at an empty
++     * addressbook (in which case a blocking sync is performed instead).
++     */
++    private function addressbookHasCachedContacts(string $abookId): bool
++    {
++        try {
++            $db = Config::inst()->db();
++            return count($db->get(['abook_id' => $abookId], ['id'], 'contacts')) > 0;
++        } catch (Exception $e) {
++            return false;
++        }
++    }
++
+     /**
+      * Hook called by roundcube when rendering the photo of a contact.
+      *
+diff --git a/carddav_deferred_sync.js b/carddav_deferred_sync.js
+new file mode 100644
+index 0000000..38172f2
+--- /dev/null
++++ b/carddav_deferred_sync.js
+@@ -0,0 +1,21 @@
++/*
++ * RCMCardDAV - deferred addressbook sync.
++ *
++ * Loaded on a page when the plugin is configured with sync_mode=deferred and an addressbook
++ * sync is due. The contacts were already rendered from the local cache; this script triggers
++ * the sync in the background and lets Roundcube's standard message pipeline report the result
++ * (toast). The sync is triggered at most once per page load.
++ */
++(function () {
++    if (window.carddavDeferredSyncFired) {
++        return;
++    }
++    var abookId = (window.rcmail && rcmail.env && rcmail.env.carddavDeferredSync) || null;
++    if (!abookId) {
++        return;
++    }
++    window.carddavDeferredSyncFired = true;
++
++    var lock = rcmail.display_message(rcmail.get_label('DeferredSync_msg_inprogress', 'carddav'), 'loading');
++    rcmail.http_post('plugin.carddav.DeferredSync', { abookid: abookId }, lock);
++})();
+\ No newline at end of file
+diff --git a/composer.json b/composer.json
+index 8e779cf..3000cff 100644
+--- a/composer.json
++++ b/composer.json
+@@ -2,7 +2,11 @@
+     "name": "roundcube/carddav",
+     "type": "roundcube-plugin",
+     "description": "Use CardDAV addressbooks in Roundcube",
+-    "keywords": ["addressbook","carddav","contacts"],
++    "keywords": [
++        "addressbook",
++        "carddav",
++        "contacts"
++    ],
+     "homepage": "https://github.com/mstilkerich/rcmcarddav",
+     "license": "GPL-2.0-or-later",
+     "authors": [
+@@ -25,7 +29,7 @@
+         "sabre/vobject": "^4.5 || ^5.0, !=4.5.2",
+         "roundcube/plugin-installer": "^0.3.1",
+         "psr/log": "^2.0 || ^3.0",
+-        "mstilkerich/carddavclient": "^2.0.0 || dev-master"
++        "mstilkerich/carddavclient": "dev-master"
+     },
+     "require-dev": {
+         "phpcompatibility/php-compatibility": "dev-develop",
+@@ -50,21 +54,34 @@
+         "psr-4": {
+             "MStilkerich\\RCMCardDAV\\": "src/"
+         },
+-        "classmap": ["carddav.php", "dbmigrations/"]
++        "classmap": [
++            "carddav.php",
++            "dbmigrations/"
++        ]
+     },
+     "autoload-dev": {
+         "psr-4": {
+             "MStilkerich\\Tests\\RCMCardDAV\\": "tests/"
+         },
+-        "classmap": ["roundcubemail/program/"],
+-        "exclude-from-classmap": ["vendor/roundcube/roundcubemail/"]
++        "classmap": [
++            "roundcubemail/program/"
++        ],
++        "exclude-from-classmap": [
++            "vendor/roundcube/roundcubemail/"
++        ]
+     },
+-    "prefer-stable" : true,
++    "prefer-stable": true,
+     "config": {
+         "allow-plugins": {
+             "dealerdirect/phpcodesniffer-composer-installer": true,
+             "roundcube/plugin-installer": true,
+             "bamarni/composer-bin-plugin": true
+         }
+-    }
+-}
++    },
++    "repositories": [
++        {
++            "type": "path",
++            "url": "../carddavclient"
++        }
++    ]
++}
+\ No newline at end of file
+diff --git a/config.inc.php.dist b/config.inc.php.dist
+index 0cf60c9..a26cb22 100644
+--- a/config.inc.php.dist
++++ b/config.inc.php.dist
+@@ -37,6 +37,17 @@
+ // Options: plain, base64, des_key, encrypted (default)
+ // $prefs['_GLOBAL']['pwstore_scheme'] = 'encrypted';
+ 
++// How periodic addressbook syncs are performed (default: blocking).
++//  - blocking: the contacts page waits for the sync to complete before rendering (current behavior)
++//  - deferred: contacts are rendered immediately from the local cache and the sync runs in the
++//    background; the result is shown as a toast message. Recommended for slow CardDAV servers.
++//    Note: with deferred mode, contacts may be briefly stale until the background sync completes.
++// $prefs['_GLOBAL']['sync_mode'] = 'deferred';
++
++// HTTP timeout in seconds for DAV requests (default: 30). Without a timeout, a hung or very
++// slow CardDAV server would block Roundcube indefinitely.
++// $prefs['_GLOBAL']['dav_timeout'] = 30;
++
+ // Specify minimum loglevels for logging for the plugin and the HTTP client
+ // The following are possible: DEBUG, INFO, NOTICE, WARNING, ERROR, CRITICAL, ALERT, EMERGENCY
+ // Defaults to ERROR
+diff --git a/localization/en_US.inc b/localization/en_US.inc
+index a2d45b8..4afe5f4 100644
+--- a/localization/en_US.inc
++++ b/localization/en_US.inc
+@@ -33,6 +33,9 @@ $labels = Array(
+ 	'AbSync_msg_ok' => 'CardDAV addressbook $name synchronized (Took $duration seconds)',
+ 	'AbSync_msg_fail' => 'Sync of CardDAV addressbook $name failed: $errormsg',
+ 	'AbSync_msg_inprogress' => 'Synchronizing addressbook...',
++	'DeferredSync_msg_inprogress' => 'Updating contacts...',
++	'DeferredSync_msg_ok' => 'Contacts of addressbook $name updated (took $duration seconds)',
++	'DeferredSync_msg_fail' => 'Contacts sync failed: $errormsg. Showing cached contacts.',
+ 	'AbClrCache_msg_ok' => 'Sync state of CardDAV addressbook $name has been reset',
+ 	'AbClrCache_msg_fail' => 'Error resetting sync state of CardDAV addressbook $name: $errormsg',
+ 	'AbClrCache_msg_inprogress' => 'Resetting sync state...',
+diff --git a/src/Frontend/AdminSettings.php b/src/Frontend/AdminSettings.php
+index b4255d7..0e05a17 100644
+--- a/src/Frontend/AdminSettings.php
++++ b/src/Frontend/AdminSettings.php
+@@ -199,6 +199,18 @@ final class AdminSettings
+      */
+     public $deniedHosts = [];
+ 
++    /**
++     * @var string Global preference "sync_mode": blocking | deferred
++     * @readonly
++     */
++    public $syncMode = 'blocking';
++
++    /**
++     * @var int Global preference "dav_timeout": HTTP timeout in seconds for DAV requests
++     * @readonly
++     */
++    public $davTimeout = 30;
++
+     /**
+      * @var array<SpecialAbookType,SpecialAbookMatch> Match settings for special addressbooks
+      */
+@@ -256,6 +268,28 @@ final class AdminSettings
+         $this->allowedInternalHosts = self::parseHostList($gprefs, 'allowed_internal_hosts', $logger);
+         $this->deniedHosts = self::parseHostList($gprefs, 'denied_hosts', $logger);
+ 
++        // How periodic addressbook syncs are performed:
++        //  - blocking (default): the contacts page waits for the sync to finish before rendering
++        //  - deferred: contacts are rendered immediately from the local cache and the sync runs
++        //    in the background (triggered by page JS), with the result shown as a toast message.
++        //    Especially useful with slow CardDAV servers.
++        $this->syncMode = 'blocking';
++        if (isset($gprefs['sync_mode'])) {
++            $mode = strtolower(trim((string) $gprefs['sync_mode']));
++            if (in_array($mode, ['blocking', 'deferred'], true)) {
++                $this->syncMode = $mode;
++            } else {
++                $logger->error("Invalid sync_mode '$mode' in config.inc.php - using 'blocking'");
++            }
++        }
++
++        // HTTP timeout (seconds) for DAV requests; overrides the carddavclient library default.
++        // Without a timeout, a hung server would block Roundcube indefinitely.
++        $this->davTimeout = 30;
++        if (isset($gprefs['dav_timeout']) && is_numeric($gprefs['dav_timeout']) && (int) $gprefs['dav_timeout'] > 0) {
++            $this->davTimeout = (int) $gprefs['dav_timeout'];
++        }
++
+         foreach (['loglevel' => $logger, 'loglevel_http' => $httpLogger] as $setting => $cfgdLogger) {
+             if (($cfgdLogger instanceof RoundcubeLogger) && isset($gprefs[$setting])) {
+                 try {

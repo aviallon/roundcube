@@ -1,0 +1,30 @@
+name: 'rcmcarddav-ci-setup'
+description: 'Setup RCMCardDAV test environment'
+inputs:
+  php-version:
+    description: 'PHP version to use'
+    required: false
+    default: '8.2'
+  rcube-version:
+    description: 'Roundcube version to use'
+    required: false
+    default: 'release-1.6'
+runs:
+  using: "composite"
+  steps:
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ inputs.php-version }}
+          tools: composer:v2
+          extensions: gd, xdebug, curl
+          coverage: xdebug
+      - name: Checkout roundcubemail
+        uses: actions/checkout@v7
+        with:
+          path: roundcubemail
+          repository: mstilkerich/roundcubemail
+          ref: ${{ inputs.rcube-version }}
+      - name: Install dependencies
+        run: composer update --no-interaction --no-progress
+        shell: bash

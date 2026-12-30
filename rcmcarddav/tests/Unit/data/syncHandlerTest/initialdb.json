@@ -1,0 +1,28 @@
+{
+	"accounts": [
+		{
+			"id": 42,
+			"accountname": "Test Account",
+			"username": "theUser",
+			"password": "thePassword",
+			"discovery_url": "https://carddav.example.com/",
+			"user_id": "1000",
+			"last_discovered": 12345,
+			"rediscover_time": 86400,
+			"presetname": null,
+			"flags": 0
+		}
+	],
+	"addressbooks": [
+		{
+			"id": 42,
+			"name": "Test Addressbook",
+			"url": "https://carddav.example.com/book42",
+			"flags": 7,
+			"last_updated": 12345,
+			"refresh_time": 3600,
+			"sync_token": "sync@3600",
+			"account_id": 42
+		}
+	]
+}
