@@ -1,0 +1,229 @@
+diff --git a/src/CardDavClient.php b/src/CardDavClient.php
+index 9dfffe9..8e4f259 100644
+--- a/src/CardDavClient.php
++++ b/src/CardDavClient.php
+@@ -151,6 +151,66 @@ class CardDavClient
+         return [ 'etag' => $etag, 'vcf' => $body ];
+     }
+ 
++    /**
++     * Fetches multiple address objects concurrently.
++     *
++     * This is the fast path for servers that do not support (or did not honour) the
++     * addressbook-multiget REPORT: instead of issuing one blocking GET per changed card, the
++     * cards are fetched in parallel (bounded concurrency), which turns a sync that is dominated
++     * by per-request latency into roughly concurrency-limited wall time.
++     *
++     * Only supported by the Guzzle HTTP adapter; other adapters fall back to sequential fetching.
++     *
++     * @param list<string> $uris URIs of the address objects to fetch
++     * @param int $concurrency Maximum number of concurrent requests
++     * @return array<string, array{etag: string, vcf: string}> Map URI => retrieved card. URIs that
++     *         could not be retrieved are omitted (and logged as errors).
++     * @api
++     * @since 2.1.0
++     */
++    public function fetchCardsParallel(array $uris, int $concurrency = 8): array
++    {
++        if ($uris === []) {
++            return [];
++        }
++
++        if (!$this->httpClient instanceof HttpClientAdapterGuzzle) {
++            // Sequential fallback for adapters without async support
++            $out = [];
++            foreach ($uris as $uri) {
++                try {
++                    $out[$uri] = $this->getAddressObject($uri);
++                } catch (\Exception $e) {
++                    Config::$logger->error("Could not retrieve $uri via GET", [ 'exception' => $e ]);
++                }
++            }
++            return $out;
++        }
++
++        $requests = array_map(
++            fn (string $uri): array => [ 'method' => 'GET', 'uri' => $uri ],
++            $uris
++        );
++        $results = $this->httpClient->sendRequestsAsync($requests, $concurrency);
++
++        $out = [];
++        foreach ($uris as $i => $uri) {
++            $r = $results[$i] ?? null;
++            if ($r instanceof Psr7Response) {
++                $etag = $r->getHeaderLine('ETag');
++                $body = (string) $r->getBody();
++                if ($r->getStatusCode() === 200 && $etag !== '' && $body !== '') {
++                    $out[$uri] = [ 'etag' => $etag, 'vcf' => $body ];
++                } else {
++                    Config::$logger->error("Unexpected HTTP " . $r->getStatusCode() . " retrieving $uri via parallel GET");
++                }
++            } else {
++                Config::$logger->error("Could not retrieve $uri via parallel GET", [ 'exception' => $r ]);
++            }
++        }
++        return $out;
++    }
++
+     /**
+      * Requests the server to delete the given resource.
+      *
+diff --git a/src/Config.php b/src/Config.php
+index 6355391..4bcfb63 100644
+--- a/src/Config.php
++++ b/src/Config.php
+@@ -20,10 +20,18 @@ use Psr\Log\{LoggerInterface, NullLogger};
+  *
+  * @psalm-type LibOptionsInput = array{
+  *   guzzle_logformat?: string,
++ *   timeout?: int,
++ *   connect_timeout?: int,
++ *   parallel_card_fetch?: bool,
++ *   max_parallel_card_fetch?: int,
+  * }
+  *
+  * @psalm-type LibOptions = array{
+  *   guzzle_logformat: string,
++ *   timeout: int,
++ *   connect_timeout: int,
++ *   parallel_card_fetch: bool,
++ *   max_parallel_card_fetch: int,
+  * }
+  */
+ class Config
+@@ -47,6 +55,15 @@ class Config
+      */
+     public static $options = [
+         'guzzle_logformat' => self::GUZZLE_LOGFMT_DEBUG,
++        // Default HTTP timeouts (seconds). Without them, a hung DAV server would block Roundcube
++        // indefinitely. Individual requests/accounts may override them via the HTTP options.
++        'timeout' => 30,
++        'connect_timeout' => 10,
++        // Fetch changed cards concurrently when the server does not support addressbook-multiget
++        // (see Sync::fetchAndReportChanges()). Off by default to preserve the conservative
++        // sequential behaviour; enable it for high-latency servers.
++        'parallel_card_fetch' => false,
++        'max_parallel_card_fetch' => 8,
+     ];
+ 
+     /**
+diff --git a/src/HttpClientAdapterGuzzle.php b/src/HttpClientAdapterGuzzle.php
+index b05378a..5c4090c 100644
+--- a/src/HttpClientAdapterGuzzle.php
++++ b/src/HttpClientAdapterGuzzle.php
+@@ -11,7 +11,7 @@ declare(strict_types=1);
+ 
+ namespace MStilkerich\CardDavClient;
+ 
+-use GuzzleHttp\{Client, HandlerStack, Middleware, MessageFormatter};
++use GuzzleHttp\{Client, HandlerStack, Middleware, MessageFormatter, Pool};
+ use Psr\Http\Message\RequestInterface as Psr7Request;
+ use Psr\Http\Message\ResponseInterface as Psr7Response;
+ use Psr\Http\Message\UriInterface as Psr7Uri;
+@@ -212,6 +212,53 @@ class HttpClientAdapterGuzzle extends HttpClientAdapter
+         }
+     }
+ 
++    /**
++     * Sends multiple requests concurrently, bounded by $concurrency.
++     *
++     * Intended for fetching many independent resources (e.g. changed VCards) where the sequential
++     * request-per-resource approach would be dominated by per-request latency on slow servers.
++     * Authentication is attempted with the currently negotiated scheme (no 401 retry loop per
++     * request; the sync flow negotiates authentication on its first PROPFIND/REPORT requests).
++     *
++     * @param list<array{method: string, uri: string, options?: array<string,mixed>}> $requests
++     * @param int $concurrency Maximum number of concurrent requests
++     * @return array<int, Psr7Response|\Throwable> Results indexed by input position; entries are
++     *          either the PSR-7 response or the exception/reason the request failed with.
++     */
++    public function sendRequestsAsync(array $requests, int $concurrency = 8): array
++    {
++        $results = [];
++        $promises = [];
++        foreach ($requests as $idx => $req) {
++            $uri = $req['uri'];
++            $doAuth = $this->mayAuthenticate($uri);
++            // Guzzle's Pool wants callables that return promises (the request is then only
++            // initiated when a concurrency slot becomes available)
++            $promises[$idx] = function () use ($req, $uri, $doAuth) {
++                return $this->client->requestAsync(
++                    $req['method'],
++                    $uri,
++                    $this->prepareGuzzleOptions($req['options'] ?? [], $doAuth)
++                );
++            };
++        }
++
++        $pool = new Pool($this->client, $promises, [
++            'concurrency' => max(1, $concurrency),
++            'fulfilled' => function ($response, $index) use (&$results) {
++                $results[$index] = $response;
++            },
++            'rejected' => function ($reason, $index) use (&$results) {
++                $results[$index] = $reason instanceof \Throwable
++                    ? $reason
++                    : new ClientException((string) $reason);
++            },
++        ]);
++        $pool->promise()->wait();
++
++        return $results;
++    }
++
+     /**
+      * Checks if a request was rejected because of an incompatibility between curl and sabre/dav.
+      *
+@@ -353,6 +400,13 @@ class HttpClientAdapterGuzzle extends HttpClientAdapter
+             }
+         }
+ 
++        // Apply library-level timeouts unless explicitly set for this request/account
++        foreach ([ 'timeout', 'connect_timeout' ] as $toOpt) {
++            if (!isset($guzzleOptions[$toOpt]) && isset(Config::$options[$toOpt])) {
++                $guzzleOptions[$toOpt] = Config::$options[$toOpt];
++            }
++        }
++
+         // On occasion, we get CURL error 16 Error in the HTTP2 framing layer
+         // Until the source of this is clear, disable HTTP2 for now
+         /*
+diff --git a/src/Services/Sync.php b/src/Services/Sync.php
+index 8401de9..3eb7fb1 100644
+--- a/src/Services/Sync.php
++++ b/src/Services/Sync.php
+@@ -201,7 +201,32 @@ class Sync
+             }
+         }
+ 
+-        // try to manually fill all VCards where multiget did not provide VCF data
++        // If several cards are still missing their data, fetch them concurrently instead of one
++        // blocking GET per card. This matters on high-latency servers, where the sequential path
++        // costs one round-trip per changed card. Gated by the library option so the conservative
++        // behaviour remains the default.
++        $missingUris = [];
++        foreach ($batch->changedObjects as $obj) {
++            if (!isset($obj["vcf"])) {
++                $missingUris[] = $obj["uri"];
++            }
++        }
++        if ($missingUris !== [] && (Config::$options['parallel_card_fetch'] ?? false)) {
++            Config::$logger->debug("Fetching " . count($missingUris) . " cards in parallel");
++            $fetched = $client->fetchCardsParallel(
++                $missingUris,
++                Config::$options['max_parallel_card_fetch'] ?? 8
++            );
++            foreach ($batch->changedObjects as &$objref) {
++                if (!isset($objref["vcf"]) && isset($fetched[$objref["uri"]])) {
++                    $objref["etag"] = $fetched[$objref["uri"]]["etag"];
++                    $objref["vcf"] = $fetched[$objref["uri"]]["vcf"];
++                }
++            }
++            unset($objref);
++        }
++
++        // try to manually fill all VCards where multiget (and parallel fetching) did not provide VCF data
+         foreach ($batch->changedObjects as &$objref) {
+             if (!isset($objref["vcf"])) {
+                 Config::$logger->debug("Fetching " . $objref['uri'] . " via GET");

@@ -1,0 +1,7 @@
+{
+    "require-dev": {
+        "vimeo/psalm": "^7.5.0",
+        "psalm/plugin-phpunit": "*"
+    },
+    "prefer-stable" : true
+}
