@@ -47,13 +47,21 @@ $TMPDIR = sys_get_temp_dir() . '/rcbench-' . getmypid();
 $sqliteFile = "$TMPDIR/bench.sqlite";
 $pluginLog = "$TMPDIR/plugin.jsonl";
 
-// Configure the library-level options this run needs
-\MStilkerich\CardDavClient\Config::init(null, null, [
-    'parallel_card_fetch' => $PARALLEL === 1,
-    'max_parallel_card_fetch' => 8,
-    'timeout' => 60,
-    'connect_timeout' => 15,
-]);
+// Configure the library-level options this run needs; HTTP traffic is logged to a
+// file so real-server runs can be analyzed per-request (the mock has its own log).
+\MStilkerich\CardDavClient\Config::init(
+    new BenchLogger($pluginLog, false),
+    $SERVER === 'real' ? new BenchLogger($TMPDIR . '/real-http.log', false) : null,
+    [
+        'parallel_card_fetch' => $SERVER === 'real' ? true : ($PARALLEL === 1),
+        'max_parallel_card_fetch' => 8,
+        'timeout' => 30,
+        'connect_timeout' => 15,
+        // real servers observed 5xx-ing on single-card GETs; retry recovers them
+        'card_fetch_retries' => $SERVER === 'real' ? 1 : 0,
+        'card_fetch_retry_delay_ms' => 500,
+    ]
+);
 
 function emit(array $row): void
 {

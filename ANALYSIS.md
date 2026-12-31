@@ -183,3 +183,54 @@ synchronously.
 See `bench/README.md` (incl. `bench/setup.sh`). Everything runs offline against the mock
 DAV server and a locally built sabre/dav container (podman). The plugin/library changes
 live in the fork branches pinned as submodules; §4 describes them.
+## 8. Real-server measurements: Nextcloud 34.0.6.2 (aviallon/contacts, ~900 cards)
+
+Measured 2026-12-31 against `https://nextcloud.lesviallon.fr/remote.php/dav/addressbooks/users/aviallon/contacts/`
+(read-only; no contacts were modified). Raw traces: HTTP + plugin logs kept locally
+(not committed, they contain no secrets but are verbose).
+
+### 8.1 Observed server behavior
+
+| Observation | Value |
+|---|---|
+| Per-request latency (PROPFIND D0, single-card GET) | ~700–950 ms |
+| `sync-collection` REPORT | ✅ 207 (works) |
+| `addressbook-multiget` REPORT | ❌ **500 on every attempt** → permanent fallback to per-card GETs |
+| Per-card GET failures | **~15% return 500** (132/911 in the instrumented run) |
+| Bounded retry (1×, 500 ms backoff) | recovered **0/44** retried cards in the observed run |
+| Duplicate UIDs in the book | 1 hit → local cuid UNIQUE violation → **contact dropped** (pre-fix) |
+| Auth | 401 challenge on first request → +0.7–1 s per sync (preemptive basic auth avoids it) |
+| sync-token / getctag | `http://sabre.io/ns/sync/2654` / `2654` |
+| Advertised reports | sync-collection, addressbook-multiget, addressbook-query ✅ |
+
+### 8.2 Sync timings (same book, same day)
+
+| Phase | Sequential (pre-fix) | Parallel-8 + retry (post-fix) |
+|---|---:|---:|
+| Full sync (~900 cards) | 613 s | **345 s** (1.8×) |
+| No-change resync (page-load, blocking) | — | **~1.7–2.0 s** |
+| No-change sync in background | — | ~1 s |
+| Deferred page-load (cache render) | — | **~ms** (local SQLite) |
+
+Parallel fetching gives only 1.8× here (vs 5–6× on the mock) — the server does not scale
+linearly under 8 concurrent requests; per-request latency grows under load and the 500-retries
+add back. Lower concurrency (4) might match better; not tuned further.
+
+### 8.3 What this means for the production setup
+
+1. **Deferred sync is the big win**: today every contacts-page view costs ~2 s (no-change)
+   to ~6 min (full sync); with `sync_mode=deferred` it is ~ms + a background toast.
+2. **The multiget 500 is a server-side bug/limitation** (Nextcloud 34 / SabreDAV): worth
+   reporting upstream with the trace; until fixed, RCMCardDAV falls back to per-card GETs,
+   which is what the parallel-fetch option accelerates.
+3. **~15% of card GETs 500ing silently drops contacts** — the bounded retry did not help in
+   the observed run, so those contacts are missing from Roundcube until the next successful
+   sync. Check Roundcube logs for `Could not retrieve … via GET`; consider reporting to
+   Nextcloud as well.
+4. **Enable preemptive basic auth** on the account (saves the 401 round-trip) and keep
+   `dav_timeout` sane (30 s).
+5. **Sync-token retention**: NC keeps 10 000 sync tokens by default; with ~900-card books
+   and frequent syncs this is fine, but verify `occ config:app:get totalNumberOfSyncTokensToKeep`
+   if full re-syncs ever appear.
+6. Book size ~900 cards makes full syncs inherently minutes-scale on this server — the
+   incremental path (sync-collection) is what keeps day-to-day cost at ~2 s.
