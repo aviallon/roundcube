@@ -1,0 +1,656 @@
+{
+    "duration_ms": 1800,
+    "duration_sec_plugin": 2,
+    "requests": 3,
+    "requests_by_kind": {
+        "propfind:0": 1,
+        "report:sync-collection": 1,
+        "report:addressbook-multiget": 1
+    },
+    "resp_bytes": 405579,
+    "scenario": "full-sync(synccollection,multiget=1,lat=0ms,run1)",
+    "contacts_expected": 500,
+    "contacts_synced": 500
+}
+{
+    "duration_ms": 66.6,
+    "duration_sec_plugin": 0,
+    "requests": 3,
+    "requests_by_kind": {
+        "propfind:0": 1,
+        "report:sync-collection": 1,
+        "report:addressbook-multiget": 1
+    },
+    "resp_bytes": 13945,
+    "scenario": "incremental(synccollection,multiget=1,lat=0ms,run1)",
+    "contacts_expected": 502,
+    "contacts_synced": 502,
+    "mutate": {
+        "version": 501,
+        "added": 5,
+        "modified": 10,
+        "deleted": 3
+    }
+}
+{
+    "duration_ms": 5.5,
+    "duration_sec_plugin": 0,
+    "requests": 2,
+    "requests_by_kind": {
+        "propfind:0": 1,
+        "report:sync-collection": 1
+    },
+    "resp_bytes": 1177,
+    "scenario": "nochange(synccollection,multiget=1,lat=0ms,run1)"
+}
+{
+    "scenario": "pageload(synccollection,multiget=1,lat=0ms,run1)",
+    "time_to_contacts_blocking_ms": 25.6,
+    "time_to_contacts_deferred_ms": 2.5,
+    "background_sync_ms": 5,
+    "background_requests": 2,
+    "contacts_synced": 503
+}
+{
+    "duration_ms": 2234.4,
+    "duration_sec_plugin": 2,
+    "requests": 3,
+    "requests_by_kind": {
+        "propfind:0": 1,
+        "propfind:1": 1,
+        "report:addressbook-multiget": 1
+    },
+    "resp_bytes": 400833,
+    "scenario": "full-sync(etag,multiget=1,lat=0ms,run1)",
+    "contacts_expected": 500,
+    "contacts_synced": 500
+}
+{
+    "duration_ms": 89.8,
+    "duration_sec_plugin": 0,
+    "requests": 3,
+    "requests_by_kind": {
+        "propfind:0": 1,
+        "propfind:1": 1,
+        "report:addressbook-multiget": 1
+    },
+    "resp_bytes": 107518,
+    "scenario": "incremental(etag,multiget=1,lat=0ms,run1)",
+    "contacts_expected": 502,
+    "contacts_synced": 502,
+    "mutate": {
+        "version": 501,
+        "added": 5,
+        "modified": 10,
+        "deleted": 3
+    }
+}
+{
+    "duration_ms": 2.8,
+    "duration_sec_plugin": 0,
+    "requests": 1,
+    "requests_by_kind": {
+        "propfind:0": 1
+    },
+    "resp_bytes": 732,
+    "scenario": "nochange(etag,multiget=1,lat=0ms,run1)"
+}
+{
+    "duration_ms": 381.8,
+    "duration_sec_plugin": 0,
+    "requests": 104,
+    "requests_by_kind": {
+        "propfind:0": 1,
+        "propfind:1": 1,
+        "GET": 102
+    },
+    "resp_bytes": 135435,
+    "scenario": "parallel-cardfetch(parallel=0,cardlat=0ms,run1)",
+    "changed_cards": 100
+}
+{
+    "duration_ms": 615.5,
+    "duration_sec_plugin": 0,
+    "requests": 104,
+    "requests_by_kind": {
+        "propfind:0": 1,
+        "propfind:1": 1,
+        "GET": 102
+    },
+    "resp_bytes": 135435,
+    "scenario": "parallel-cardfetch(parallel=1,cardlat=0ms,run1)",
+    "changed_cards": 100
+}
+{
+    "duration_ms": 1941.8,
+    "duration_sec_plugin": 2,
+    "requests": 0,
+    "requests_by_kind": [],
+    "resp_bytes": 0,
+    "scenario": "full-sync(synccollection,multiget=1,lat=0ms,run1)",
+    "contacts_expected": 500,
+    "contacts_synced": 500
+}
+{
+    "duration_ms": 576.5,
+    "duration_sec_plugin": 1,
+    "requests": 0,
+    "requests_by_kind": [],
+    "resp_bytes": 0,
+    "scenario": "incremental(synccollection,multiget=1,lat=0ms,run1)",
+    "contacts_expected": 502,
+    "contacts_synced": 502,
+    "mutate": {
+        "added": 5,
+        "modified": 10,
+        "deleted": 3
+    }
+}
+{
+    "duration_ms": 121.5,
+    "duration_sec_plugin": 0,
+    "requests": 0,
+    "requests_by_kind": [],
+    "resp_bytes": 0,
+    "scenario": "nochange(synccollection,multiget=1,lat=0ms,run1)"
+}
+{
+    "scenario": "pageload(synccollection,multiget=1,lat=0ms,run1)",
+    "time_to_contacts_blocking_ms": 773.7,
+    "time_to_contacts_deferred_ms": 2,
+    "background_sync_ms": 125.1,
+    "background_requests": 0,
+    "contacts_synced": 503
+}
+{
+    "duration_ms": 2141,
+    "duration_sec_plugin": 3,
+    "requests": 3,
+    "requests_by_kind": {
+        "propfind:0": 1,
+        "report:sync-collection": 1,
+        "report:addressbook-multiget": 1
+    },
+    "resp_bytes": 405579,
+    "scenario": "full-sync(synccollection,multiget=1,lat=50ms,run1)",
+    "contacts_expected": 500,
+    "contacts_synced": 500
+}
+{
+    "duration_ms": 452.7,
+    "duration_sec_plugin": 0,
+    "requests": 3,
+    "requests_by_kind": {
+        "propfind:0": 1,
+        "report:sync-collection": 1,
+        "report:addressbook-multiget": 1
+    },
+    "resp_bytes": 13945,
+    "scenario": "incremental(synccollection,multiget=1,lat=50ms,run1)",
+    "contacts_expected": 502,
+    "contacts_synced": 502,
+    "mutate": {
+        "version": 501,
+        "added": 5,
+        "modified": 10,
+        "deleted": 3
+    }
+}
+{
+    "duration_ms": 105.6,
+    "duration_sec_plugin": 0,
+    "requests": 2,
+    "requests_by_kind": {
+        "propfind:0": 1,
+        "report:sync-collection": 1
+    },
+    "resp_bytes": 1177,
+    "scenario": "nochange(synccollection,multiget=1,lat=50ms,run1)"
+}
+{
+    "scenario": "pageload(synccollection,multiget=1,lat=50ms,run1)",
+    "time_to_contacts_blocking_ms": 419,
+    "time_to_contacts_deferred_ms": 3,
+    "background_sync_ms": 107.2,
+    "background_requests": 2,
+    "contacts_synced": 503
+}
+{
+    "duration_ms": 1756.5,
+    "duration_sec_plugin": 2,
+    "requests": 3,
+    "requests_by_kind": {
+        "propfind:0": 1,
+        "propfind:1": 1,
+        "report:addressbook-multiget": 1
+    },
+    "resp_bytes": 400833,
+    "scenario": "full-sync(etag,multiget=1,lat=50ms,run1)",
+    "contacts_expected": 500,
+    "contacts_synced": 500
+}
+{
+    "duration_ms": 227.4,
+    "duration_sec_plugin": 0,
+    "requests": 3,
+    "requests_by_kind": {
+        "propfind:0": 1,
+        "propfind:1": 1,
+        "report:addressbook-multiget": 1
+    },
+    "resp_bytes": 107518,
+    "scenario": "incremental(etag,multiget=1,lat=50ms,run1)",
+    "contacts_expected": 502,
+    "contacts_synced": 502,
+    "mutate": {
+        "version": 501,
+        "added": 5,
+        "modified": 10,
+        "deleted": 3
+    }
+}
+{
+    "duration_ms": 54.1,
+    "duration_sec_plugin": 0,
+    "requests": 1,
+    "requests_by_kind": {
+        "propfind:0": 1
+    },
+    "resp_bytes": 732,
+    "scenario": "nochange(etag,multiget=1,lat=50ms,run1)"
+}
+{
+    "duration_ms": 12313.2,
+    "duration_sec_plugin": 13,
+    "requests": 104,
+    "requests_by_kind": {
+        "propfind:0": 1,
+        "propfind:1": 1,
+        "GET": 102
+    },
+    "resp_bytes": 135435,
+    "scenario": "parallel-cardfetch(parallel=0,cardlat=50ms,run1)",
+    "changed_cards": 100
+}
+{
+    "duration_ms": 2268.2,
+    "duration_sec_plugin": 3,
+    "requests": 104,
+    "requests_by_kind": {
+        "propfind:0": 1,
+        "propfind:1": 1,
+        "GET": 102
+    },
+    "resp_bytes": 135435,
+    "scenario": "parallel-cardfetch(parallel=1,cardlat=50ms,run1)",
+    "changed_cards": 100
+}
+{
+    "duration_ms": 2607.1,
+    "duration_sec_plugin": 2,
+    "requests": 0,
+    "requests_by_kind": [],
+    "resp_bytes": 0,
+    "scenario": "full-sync(synccollection,multiget=1,lat=50ms,run1)",
+    "contacts_expected": 500,
+    "contacts_synced": 500
+}
+{
+    "duration_ms": 788.8,
+    "duration_sec_plugin": 1,
+    "requests": 0,
+    "requests_by_kind": [],
+    "resp_bytes": 0,
+    "scenario": "incremental(synccollection,multiget=1,lat=50ms,run1)",
+    "contacts_expected": 502,
+    "contacts_synced": 502,
+    "mutate": {
+        "added": 5,
+        "modified": 10,
+        "deleted": 3
+    }
+}
+{
+    "duration_ms": 275.2,
+    "duration_sec_plugin": 0,
+    "requests": 0,
+    "requests_by_kind": [],
+    "resp_bytes": 0,
+    "scenario": "nochange(synccollection,multiget=1,lat=50ms,run1)"
+}
+{
+    "scenario": "pageload(synccollection,multiget=1,lat=50ms,run1)",
+    "time_to_contacts_blocking_ms": 746.3,
+    "time_to_contacts_deferred_ms": 2,
+    "background_sync_ms": 272.7,
+    "background_requests": 0,
+    "contacts_synced": 503
+}
+{
+    "duration_ms": 2893.8,
+    "duration_sec_plugin": 3,
+    "requests": 3,
+    "requests_by_kind": {
+        "propfind:0": 1,
+        "report:sync-collection": 1,
+        "report:addressbook-multiget": 1
+    },
+    "resp_bytes": 405579,
+    "scenario": "full-sync(synccollection,multiget=1,lat=200ms,run1)",
+    "contacts_expected": 500,
+    "contacts_synced": 500
+}
+{
+    "duration_ms": 673.7,
+    "duration_sec_plugin": 1,
+    "requests": 3,
+    "requests_by_kind": {
+        "propfind:0": 1,
+        "report:sync-collection": 1,
+        "report:addressbook-multiget": 1
+    },
+    "resp_bytes": 13945,
+    "scenario": "incremental(synccollection,multiget=1,lat=200ms,run1)",
+    "contacts_expected": 502,
+    "contacts_synced": 502,
+    "mutate": {
+        "version": 501,
+        "added": 5,
+        "modified": 10,
+        "deleted": 3
+    }
+}
+{
+    "duration_ms": 408.2,
+    "duration_sec_plugin": 0,
+    "requests": 2,
+    "requests_by_kind": {
+        "propfind:0": 1,
+        "report:sync-collection": 1
+    },
+    "resp_bytes": 1177,
+    "scenario": "nochange(synccollection,multiget=1,lat=200ms,run1)"
+}
+{
+    "scenario": "pageload(synccollection,multiget=1,lat=200ms,run1)",
+    "time_to_contacts_blocking_ms": 628.5,
+    "time_to_contacts_deferred_ms": 2.4,
+    "background_sync_ms": 406.1,
+    "background_requests": 2,
+    "contacts_synced": 503
+}
+{
+    "duration_ms": 2245.6,
+    "duration_sec_plugin": 3,
+    "requests": 3,
+    "requests_by_kind": {
+        "propfind:0": 1,
+        "propfind:1": 1,
+        "report:addressbook-multiget": 1
+    },
+    "resp_bytes": 400833,
+    "scenario": "full-sync(etag,multiget=1,lat=200ms,run1)",
+    "contacts_expected": 500,
+    "contacts_synced": 500
+}
+{
+    "duration_ms": 765.1,
+    "duration_sec_plugin": 1,
+    "requests": 3,
+    "requests_by_kind": {
+        "propfind:0": 1,
+        "propfind:1": 1,
+        "report:addressbook-multiget": 1
+    },
+    "resp_bytes": 107518,
+    "scenario": "incremental(etag,multiget=1,lat=200ms,run1)",
+    "contacts_expected": 502,
+    "contacts_synced": 502,
+    "mutate": {
+        "version": 501,
+        "added": 5,
+        "modified": 10,
+        "deleted": 3
+    }
+}
+{
+    "duration_ms": 205.2,
+    "duration_sec_plugin": 0,
+    "requests": 1,
+    "requests_by_kind": {
+        "propfind:0": 1
+    },
+    "resp_bytes": 732,
+    "scenario": "nochange(etag,multiget=1,lat=200ms,run1)"
+}
+{
+    "duration_ms": 46158.4,
+    "duration_sec_plugin": 47,
+    "requests": 104,
+    "requests_by_kind": {
+        "propfind:0": 1,
+        "propfind:1": 1,
+        "GET": 102
+    },
+    "resp_bytes": 135435,
+    "scenario": "parallel-cardfetch(parallel=0,cardlat=200ms,run1)",
+    "changed_cards": 100
+}
+{
+    "duration_ms": 7545.2,
+    "duration_sec_plugin": 8,
+    "requests": 104,
+    "requests_by_kind": {
+        "propfind:0": 1,
+        "propfind:1": 1,
+        "GET": 102
+    },
+    "resp_bytes": 135435,
+    "scenario": "parallel-cardfetch(parallel=1,cardlat=200ms,run1)",
+    "changed_cards": 100
+}
+{
+    "duration_ms": 3142.9,
+    "duration_sec_plugin": 3,
+    "requests": 0,
+    "requests_by_kind": [],
+    "resp_bytes": 0,
+    "scenario": "full-sync(synccollection,multiget=1,lat=200ms,run1)",
+    "contacts_expected": 500,
+    "contacts_synced": 500
+}
+{
+    "duration_ms": 1678.2,
+    "duration_sec_plugin": 2,
+    "requests": 0,
+    "requests_by_kind": [],
+    "resp_bytes": 0,
+    "scenario": "incremental(synccollection,multiget=1,lat=200ms,run1)",
+    "contacts_expected": 502,
+    "contacts_synced": 502,
+    "mutate": {
+        "added": 5,
+        "modified": 10,
+        "deleted": 3
+    }
+}
+{
+    "duration_ms": 723.2,
+    "duration_sec_plugin": 1,
+    "requests": 0,
+    "requests_by_kind": [],
+    "resp_bytes": 0,
+    "scenario": "nochange(synccollection,multiget=1,lat=200ms,run1)"
+}
+{
+    "scenario": "pageload(synccollection,multiget=1,lat=200ms,run1)",
+    "time_to_contacts_blocking_ms": 1630,
+    "time_to_contacts_deferred_ms": 2.1,
+    "background_sync_ms": 778.7,
+    "background_requests": 0,
+    "contacts_synced": 503
+}
+{
+    "duration_ms": 3731.2,
+    "duration_sec_plugin": 4,
+    "requests": 3,
+    "requests_by_kind": {
+        "propfind:0": 1,
+        "report:sync-collection": 1,
+        "report:addressbook-multiget": 1
+    },
+    "resp_bytes": 405579,
+    "scenario": "full-sync(synccollection,multiget=1,lat=500ms,run1)",
+    "contacts_expected": 500,
+    "contacts_synced": 500
+}
+{
+    "duration_ms": 1779.7,
+    "duration_sec_plugin": 1,
+    "requests": 3,
+    "requests_by_kind": {
+        "propfind:0": 1,
+        "report:sync-collection": 1,
+        "report:addressbook-multiget": 1
+    },
+    "resp_bytes": 13945,
+    "scenario": "incremental(synccollection,multiget=1,lat=500ms,run1)",
+    "contacts_expected": 502,
+    "contacts_synced": 502,
+    "mutate": {
+        "version": 501,
+        "added": 5,
+        "modified": 10,
+        "deleted": 3
+    }
+}
+{
+    "duration_ms": 1009,
+    "duration_sec_plugin": 1,
+    "requests": 2,
+    "requests_by_kind": {
+        "propfind:0": 1,
+        "report:sync-collection": 1
+    },
+    "resp_bytes": 1177,
+    "scenario": "nochange(synccollection,multiget=1,lat=500ms,run1)"
+}
+{
+    "scenario": "pageload(synccollection,multiget=1,lat=500ms,run1)",
+    "time_to_contacts_blocking_ms": 1527.9,
+    "time_to_contacts_deferred_ms": 2.4,
+    "background_sync_ms": 1016.5,
+    "background_requests": 2,
+    "contacts_synced": 503
+}
+{
+    "duration_ms": 3518,
+    "duration_sec_plugin": 3,
+    "requests": 3,
+    "requests_by_kind": {
+        "propfind:0": 1,
+        "propfind:1": 1,
+        "report:addressbook-multiget": 1
+    },
+    "resp_bytes": 400833,
+    "scenario": "full-sync(etag,multiget=1,lat=500ms,run1)",
+    "contacts_expected": 500,
+    "contacts_synced": 500
+}
+{
+    "duration_ms": 1749,
+    "duration_sec_plugin": 2,
+    "requests": 3,
+    "requests_by_kind": {
+        "propfind:0": 1,
+        "propfind:1": 1,
+        "report:addressbook-multiget": 1
+    },
+    "resp_bytes": 107518,
+    "scenario": "incremental(etag,multiget=1,lat=500ms,run1)",
+    "contacts_expected": 502,
+    "contacts_synced": 502,
+    "mutate": {
+        "version": 501,
+        "added": 5,
+        "modified": 10,
+        "deleted": 3
+    }
+}
+{
+    "duration_ms": 506,
+    "duration_sec_plugin": 1,
+    "requests": 1,
+    "requests_by_kind": {
+        "propfind:0": 1
+    },
+    "resp_bytes": 732,
+    "scenario": "nochange(etag,multiget=1,lat=500ms,run1)"
+}
+{
+    "duration_ms": 108439.9,
+    "duration_sec_plugin": 108,
+    "requests": 104,
+    "requests_by_kind": {
+        "propfind:0": 1,
+        "propfind:1": 1,
+        "GET": 102
+    },
+    "resp_bytes": 135435,
+    "scenario": "parallel-cardfetch(parallel=0,cardlat=500ms,run1)",
+    "changed_cards": 100
+}
+{
+    "duration_ms": 18071.1,
+    "duration_sec_plugin": 18,
+    "requests": 104,
+    "requests_by_kind": {
+        "propfind:0": 1,
+        "propfind:1": 1,
+        "GET": 102
+    },
+    "resp_bytes": 135435,
+    "scenario": "parallel-cardfetch(parallel=1,cardlat=500ms,run1)",
+    "changed_cards": 100
+}
+{
+    "duration_ms": 3900.4,
+    "duration_sec_plugin": 4,
+    "requests": 0,
+    "requests_by_kind": [],
+    "resp_bytes": 0,
+    "scenario": "full-sync(synccollection,multiget=1,lat=500ms,run1)",
+    "contacts_expected": 500,
+    "contacts_synced": 500
+}
+{
+    "duration_ms": 2839.2,
+    "duration_sec_plugin": 3,
+    "requests": 0,
+    "requests_by_kind": [],
+    "resp_bytes": 0,
+    "scenario": "incremental(synccollection,multiget=1,lat=500ms,run1)",
+    "contacts_expected": 502,
+    "contacts_synced": 502,
+    "mutate": {
+        "added": 5,
+        "modified": 10,
+        "deleted": 3
+    }
+}
+{
+    "duration_ms": 1633,
+    "duration_sec_plugin": 2,
+    "requests": 0,
+    "requests_by_kind": [],
+    "resp_bytes": 0,
+    "scenario": "nochange(synccollection,multiget=1,lat=500ms,run1)"
+}
+{
+    "scenario": "pageload(synccollection,multiget=1,lat=500ms,run1)",
+    "time_to_contacts_blocking_ms": 2695.8,
+    "time_to_contacts_deferred_ms": 2,
+    "background_sync_ms": 1627.6,
+    "background_requests": 0,
+    "contacts_synced": 503
+}

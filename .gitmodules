@@ -1,0 +1,8 @@
+[submodule "rcmcarddav"]
+	path = rcmcarddav
+	url = https://github.com/aviallon/rcmcarddav.git
+	branch = caldav-perf-deferred-sync
+[submodule "carddavclient"]
+	path = carddavclient
+	url = https://github.com/aviallon/carddavclient.git
+	branch = parallel-fetch-and-timeouts

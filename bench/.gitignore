@@ -1,0 +1,9 @@
+# runtime artifacts - never commit
+.mock-*
+.mock*
+.state*
+.davlog*
+.keep-*
+.rc-test.sqlite
+results/run.log
+testreports/
